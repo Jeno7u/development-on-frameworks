@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Equipment Service{% endblock %}
+
+{% block content %}
+  <section class="hero">
+    <div class="hero__content">
+      <p class="section-kicker">Система учета</p>
+      <h1>Рабочее оборудование под контролем</h1>
+      <p class="hero__lead">
+        Сервис показывает состояние техники, ее доступность и историю
+        выдачи сотрудникам на основе данных существующего JSON-хранилища.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn-primary" href="{% url 'equipment:list' %}">
+          Смотреть оборудование
+        </a>
+        <a class="btn btn-outline-primary" href="{% url 'issuances:list' %}">
+          Смотреть выдачи
+        </a>
+      </div>
+    </div>
+    <dl class="hero__facts">
+      <div>
+        <dt>Оборудование</dt>
+        <dd>Инвентарные номера и состояние</dd>
+      </div>
+      <div>
+        <dt>Выдачи</dt>
+        <dd>Связь техники и ответственных сотрудников</dd>
+      </div>
+      <div>
+        <dt>Хранилище</dt>
+        <dd>Объекты предметной области из JSON</dd>
+      </div>
+    </dl>
+  </section>
+{% endblock %}

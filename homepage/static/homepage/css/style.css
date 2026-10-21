@@ -1,0 +1,385 @@
+:root {
+  --ink: #10233f;
+  --muted: #607089;
+  --surface: #ffffff;
+  --surface-soft: #f4f7fb;
+  --line: #dce5ef;
+  --brand: #0b6efd;
+  --brand-dark: #064cba;
+  --teal: #0d9488;
+  --shadow: 0 18px 48px rgba(16, 35, 63, 0.09);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.site-body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(11, 110, 253, 0.10), transparent 28rem),
+    var(--surface-soft);
+}
+
+.site-header {
+  padding: 1.1rem 0;
+  color: #fff;
+  background: #071d3a;
+}
+
+.site-header__inner {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+}
+
+.site-logo {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.site-eyebrow,
+.site-name {
+  margin: 0;
+}
+
+.site-eyebrow {
+  color: #a9c8f8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.site-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.site-nav {
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.site-nav__links {
+  display: flex;
+  gap: 0.25rem;
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.site-nav__link {
+  padding: 0.55rem 0.85rem;
+  color: var(--muted);
+  border-radius: 0.6rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-nav__link:hover,
+.site-nav__link:focus,
+.site-nav__link[aria-current="page"] {
+  color: var(--brand-dark);
+  background: #e8f1ff;
+}
+
+.site-content {
+  flex: 1;
+  padding-top: 3.5rem;
+  padding-bottom: 4rem;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 0.75fr);
+  gap: 2.5rem;
+  padding: clamp(2rem, 5vw, 4.5rem);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--shadow);
+}
+
+.hero h1 {
+  max-width: 15ch;
+  margin-bottom: 1.2rem;
+  font-size: clamp(2.35rem, 5vw, 4.65rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.hero__lead {
+  max-width: 58ch;
+  color: var(--muted);
+  font-size: 1.12rem;
+  line-height: 1.7;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.hero__facts {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  margin: 0;
+}
+
+.hero__facts div {
+  padding: 1rem 1.1rem;
+  border-left: 3px solid var(--teal);
+  background: #f7fbff;
+}
+
+.hero__facts dt {
+  margin-bottom: 0.2rem;
+  font-weight: 700;
+}
+
+.hero__facts dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.section-kicker {
+  margin-bottom: 0.45rem;
+  color: var(--brand-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  align-items: end;
+  margin-bottom: 2rem;
+}
+
+.page-heading h1,
+.detail-card h1,
+.empty-state h1 {
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+
+.page-heading__count {
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  color: var(--brand-dark);
+  border: 1px solid #bfd7fb;
+  border-radius: 999px;
+  background: #eaf3ff;
+  font-weight: 700;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.equipment-card,
+.issuance-card,
+.detail-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgba(16, 35, 63, 0.06);
+}
+
+.equipment-card {
+  min-height: 13rem;
+  padding: 1.25rem;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.equipment-card:hover,
+.issuance-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(16, 35, 63, 0.12);
+}
+
+.equipment-card__topline,
+.issuance-card__content,
+.detail-card__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.equipment-card__topline {
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.equipment-card h2,
+.issuance-card h2 {
+  margin-bottom: 0.55rem;
+  font-size: 1.25rem;
+}
+
+.equipment-card p,
+.issuance-card p {
+  color: var(--muted);
+}
+
+.equipment-card .stretched-link,
+.issuance-card .stretched-link {
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+.issuance-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.issuance-card {
+  padding: 1.2rem 1.35rem;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.issuance-card__meta {
+  margin-bottom: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.status-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0.35rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.status-badge--available,
+.status-badge--active {
+  color: #067267;
+  background: #d9f8f1;
+}
+
+.status-badge--issued {
+  color: #a7420b;
+  background: #fff0dc;
+}
+
+.status-badge--returned {
+  color: #596579;
+  background: #e9edf3;
+}
+
+.detail-card {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.detail-card__header {
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0;
+  margin: 0;
+}
+
+.detail-list div {
+  padding: 1.25rem 1rem 0 0;
+}
+
+.detail-list dt {
+  margin-bottom: 0.2rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detail-list dd {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  border: 1px dashed #b7c7da;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.empty-state__code {
+  margin: 0;
+  color: var(--brand);
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.site-footer {
+  padding: 1.4rem 0;
+  color: #b8c6d9;
+  background: #071d3a;
+}
+
+.site-footer .container {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.site-footer__note {
+  color: #7f96b5;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+
+  .hero h1 {
+    font-size: 2.6rem;
+  }
+
+  .page-heading,
+  .detail-card__header,
+  .issuance-card__content,
+  .site-footer .container {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .site-nav__links {
+    overflow-x: auto;
+  }
+
+  .site-content {
+    padding-top: 2.25rem;
+  }
+}

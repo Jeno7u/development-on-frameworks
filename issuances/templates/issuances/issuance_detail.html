@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if issuance %}
+    Выдача №{{ issuance.id }} - Equipment Service
+  {% else %}
+    Выдача не найдена - Equipment Service
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {% if issuance %}
+    <article class="detail-card">
+      <header class="detail-card__header">
+        <div>
+          <p class="section-kicker">Карточка выдачи</p>
+          <h1>Выдача №{{ issuance.id }}</h1>
+        </div>
+        {% include "issuances/includes/issuance_status.html" %}
+      </header>
+      <dl class="detail-list">
+        <div>
+          <dt>Оборудование</dt>
+          <dd>
+            <a href="{% url 'equipment:detail' issuance.equipment.id %}">
+              {{ issuance.equipment.name|default:"Без названия" }}
+            </a>
+          </dd>
+        </div>
+        <div>
+          <dt>Сотрудник</dt>
+          <dd>{{ issuance.employee.name|default:"Не указан" }}</dd>
+        </div>
+        <div>
+          <dt>Электронная почта</dt>
+          <dd>{{ issuance.employee.email|default:"Не указана" }}</dd>
+        </div>
+        <div>
+          <dt>Дата выдачи</dt>
+          <dd>{{ issuance.issue_date|default:"Не указана" }}</dd>
+        </div>
+      </dl>
+    </article>
+  {% else %}
+    <section class="empty-state">
+      <p class="empty-state__code">404</p>
+      <h1>Выдача не найдена</h1>
+      <p>Объект с указанным идентификатором отсутствует.</p>
+    </section>
+  {% endif %}
+
+  <a class="btn btn-outline-secondary mt-4" href="{% url 'issuances:list' %}">
+    К списку выдач
+  </a>
+{% endblock %}

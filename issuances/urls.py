@@ -3,11 +3,13 @@ from django.urls import path
 
 from . import views
 
+app_name = "issuances"
+
 urlpatterns = [
-    path("", views.issuance_list, name="issuance_list"),
+    path("", views.issuance_list, name="list"),
     path(
         "<int:issuance_id>/",
         views.issuance_detail,
-        name="issuance_detail",
+        name="detail",
     ),
 ]

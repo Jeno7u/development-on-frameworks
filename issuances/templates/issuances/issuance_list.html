@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Выдачи - Equipment Service{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">Журнал операций</p>
+      <h1>Выдачи оборудования</h1>
+    </div>
+    <p class="page-heading__count">
+      Всего выдач: {{ issuances|length }}
+    </p>
+  </header>
+
+  <div class="issuance-list">
+    {% for issuance in issuances %}
+      {% include "issuances/includes/issuance_card.html" %}
+    {% empty %}
+      <section class="empty-state">
+        <h2>Выдач пока нет</h2>
+        <p>В JSON-хранилище отсутствуют объекты Issuance.</p>
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

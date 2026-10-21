@@ -1,0 +1,15 @@
+<article class="issuance-card">
+  <div class="issuance-card__content">
+    <div>
+      <p class="issuance-card__meta">
+        Выдача №{{ issuance.id }} · {{ issuance.issue_date|default:"Дата не указана" }}
+      </p>
+      <h2>{{ issuance.equipment.name|default:"Без названия" }}</h2>
+      <p>{{ issuance.employee.name|default:"Сотрудник не указан" }}</p>
+    </div>
+    {% include "issuances/includes/issuance_status.html" %}
+  </div>
+  <a class="stretched-link" href="{% url 'issuances:detail' issuance.id %}">
+    Подробнее
+  </a>
+</article>

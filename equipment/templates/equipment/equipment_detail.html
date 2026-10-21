@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if item %}
+    {{ item.name|default:"Без названия" }} - Equipment Service
+  {% else %}
+    Оборудование не найдено - Equipment Service
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {% if item %}
+    <article class="detail-card">
+      <header class="detail-card__header">
+        <div>
+          <p class="section-kicker">Карточка оборудования</p>
+          <h1>{{ item.name|default:"Без названия" }}</h1>
+        </div>
+        {% include "equipment/includes/equipment_status.html" %}
+      </header>
+      <dl class="detail-list">
+        <div>
+          <dt>ID</dt>
+          <dd>{{ item.id }}</dd>
+        </div>
+        <div>
+          <dt>Инвентарный номер</dt>
+          <dd>{{ item.inventory_number }}</dd>
+        </div>
+        <div>
+          <dt>Состояние</dt>
+          <dd>{{ item.status|default:"Не указано" }}</dd>
+        </div>
+      </dl>
+    </article>
+  {% else %}
+    <section class="empty-state">
+      <p class="empty-state__code">404</p>
+      <h1>Оборудование не найдено</h1>
+      <p>Объект с указанным идентификатором отсутствует.</p>
+    </section>
+  {% endif %}
+
+  <a class="btn btn-outline-secondary mt-4" href="{% url 'equipment:list' %}">
+    К списку оборудования
+  </a>
+{% endblock %}

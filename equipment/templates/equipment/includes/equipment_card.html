@@ -1,0 +1,11 @@
+<article class="equipment-card">
+  <div class="equipment-card__topline">
+    <span>Инв. № {{ item.inventory_number }}</span>
+    {% include "equipment/includes/equipment_status.html" %}
+  </div>
+  <h2>{{ item.name|default:"Без названия" }}</h2>
+  <p>Состояние: {{ item.status|default:"Не указано" }}</p>
+  <a class="stretched-link" href="{% url 'equipment:detail' item.id %}">
+    Подробнее
+  </a>
+</article>

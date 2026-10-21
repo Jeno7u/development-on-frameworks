@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Оборудование - Equipment Service{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">Каталог</p>
+      <h1>Оборудование</h1>
+    </div>
+    <p class="page-heading__count">
+      Всего оборудования: {{ equipment_items|length }}
+    </p>
+  </header>
+
+  <div class="card-grid">
+    {% for item in equipment_items %}
+      {% include "equipment/includes/equipment_card.html" %}
+    {% empty %}
+      <section class="empty-state">
+        <h2>Оборудование не добавлено</h2>
+        <p>В JSON-хранилище пока нет объектов Equipment.</p>
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

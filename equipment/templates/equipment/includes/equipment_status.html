@@ -1,0 +1,9 @@
+{% if item.is_available %}
+  <span class="status-badge status-badge--available">
+    Доступно
+  </span>
+{% else %}
+  <span class="status-badge status-badge--issued">
+    Выдано
+  </span>
+{% endif %}
