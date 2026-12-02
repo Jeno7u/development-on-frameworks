@@ -16,13 +16,13 @@
           <p class="section-kicker">Карточка выдачи</p>
           <h1>Выдача №{{ issuance.id }}</h1>
         </div>
-        {% include "issuances/includes/issuance_status.html" %}
+        {% include "issuances/includes/issuance_status.html" with label=issuance.get_status_display %}
       </header>
       <dl class="detail-list">
         <div>
           <dt>Оборудование</dt>
           <dd>
-            <a href="{% url 'equipment:detail' issuance.equipment_id %}">
+            <a href="{{ issuance.equipment.get_absolute_url }}">
               {{ issuance.equipment.name|default:"Без названия" }}
             </a>
           </dd>
@@ -39,7 +39,7 @@
           <dt>Дата выдачи</dt>
           <dd>{{ issuance.issue_date|date:"Y-m-d" }}</dd>
         </div>
-        {% if issuance.is_returned %}
+        {% if issuance.status == "completed" %}
           <div>
             <dt>Дата возврата</dt>
             <dd>{{ issuance.return_date|date:"Y-m-d"|default:"Не указана" }}</dd>

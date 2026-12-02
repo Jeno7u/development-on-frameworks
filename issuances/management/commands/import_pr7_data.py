@@ -59,9 +59,12 @@ class Command(BaseCommand):
         ]
         issuances = [
             dict(
-                row,
+                id=row["id"],
+                equipment_id=row["equipment_id"],
+                employee_id=row["employee_id"],
                 issue_date=date.fromisoformat(row["issue_date"]),
-                is_returned=bool(row["is_returned"]),
+                status=(Issuance.Status.COMPLETED if row["is_returned"]
+                        else Issuance.Status.ACTIVE),
                 return_date=(
                     date.fromisoformat(row["return_date"])
                     if row["return_date"] is not None

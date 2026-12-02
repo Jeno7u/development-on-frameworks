@@ -6,7 +6,7 @@
   <header class="page-heading">
     <div>
       <p class="section-kicker">Журнал операций</p>
-      <h1>{% if active_only %}Активные выдачи{% else %}Выдачи оборудования{% endif %}</h1>
+      <h1>{% if selected_status == "active" %}Активные выдачи{% else %}Выдачи оборудования{% endif %}</h1>
     </div>
     {% if page_obj != None %}
       <p class="page-heading__count">
@@ -16,23 +16,22 @@
   </header>
 
   <div class="d-flex flex-wrap gap-2 mb-4">
-    <a class="btn btn-outline-primary{% if not active_only %} active{% endif %}"
-       href="{% url 'issuances:list' %}{% querystring active=None page=None %}"{% if not active_only %} aria-current="page"{% endif %}>
-      Все выдачи
-    </a>
-    <a class="btn btn-outline-primary{% if active_only %} active{% endif %}"
-       href="{% url 'issuances:list' %}{% querystring active="1" page=None %}"{% if active_only %} aria-current="page"{% endif %}>
-      Активные выдачи
-    </a>
+    {% for status, label in status_tabs %}
+      <a class="btn btn-outline-primary{% if selected_status == status %} active{% endif %}"
+         href="{% url 'issuances:list' %}{% querystring active=None page=None status=status %}"{% if selected_status == status %} aria-current="page"{% endif %}>
+        {{ label }}
+      </a>
+    {% endfor %}
     <a class="btn btn-outline-secondary" href="{% url 'issuances:statistics' %}">
       Статистика
     </a>
   </div>
 
   <form method="get" class="mb-4">
-    {% if active_only %}<input type="hidden" name="active" value="1">{% endif %}
+    {{ form.status }}
+    {{ form.status.errors }}
     <div class="row g-2">
-      {% for field in form %}
+      {% for field in form.visible_fields %}
         <div class="col-12 col-sm-6 col-lg">
           {{ field.label_tag }}
           {{ field }}
@@ -42,7 +41,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <button type="submit" class="btn btn-primary">Применить</button>
-      <a class="btn btn-outline-secondary" href="{% url 'issuances:list' %}{% if active_only %}?active=1{% endif %}">
+      <a class="btn btn-outline-secondary" href="{% url 'issuances:list' %}{% if selected_status %}?status={{ selected_status }}{% endif %}">
         Сбросить фильтры
       </a>
     </div>

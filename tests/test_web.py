@@ -51,6 +51,14 @@ class WebPagesTests(TestCase):
             "equipment/equipment_detail.html",
         )
 
+    def test_equipment_slug_and_legacy_detail(self):
+        item = Equipment.objects.get(pk=1)
+        url = item.get_absolute_url()
+        self.assertEqual(url, "/equipment/noutbuk-lenovo-thinkpad-1/")
+        self.assertContains(self.client.get(url), "Ноутбук Lenovo ThinkPad")
+        self.assertContains(self.client.get("/equipment/1/"), item.name)
+        self.assertContains(self.client.get("/equipment/"), url)
+
     def test_missing_equipment(self):
         response = self.client.get("/equipment/999/")
         self.assertEqual(response.status_code, 404)
@@ -61,7 +69,8 @@ class WebPagesTests(TestCase):
         )
 
     def test_issuance_list(self):
-        response = self.client.get("/issuances/")
+        with self.assertNumQueries(4):
+            response = self.client.get("/issuances/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Иванов Иван Иванович")
         self.assertContains(response, "Активно")
@@ -156,7 +165,7 @@ class WebPagesTests(TestCase):
         }
         response = self.client.get(url, filters)
         self.assertEqual(
-            [item.pk for item in response.context["issuances"]], [1]
+            [item["id"] for item in response.context["issuances"]], [1]
         )
         filters["date"] = "2026-09-01"
         response = self.client.get(url, filters)
@@ -184,16 +193,18 @@ class WebPagesTests(TestCase):
         filters = {"active": 1, "equipment": 1, "sort": "oldest"}
         response = self.client.get(url, {**filters, "page": "not-a-number"})
         self.assertEqual(response.context["page_obj"].number, 1)
-        self.assertEqual(response.context["issuances"][0].pk, 1)
+        self.assertEqual(response.context["issuances"][0]["id"], 1)
         self.assertContains(
             response, "?active=1&amp;equipment=1&amp;sort=oldest&amp;page=2"
         )
         response = self.client.get(url, {**filters, "page": 2})
         self.assertEqual(response.context["page_obj"].number, 2)
         self.assertEqual(len(response.context["issuances"]), 1)
-        self.assertGreater(response.context["issuances"][0].pk, 1)
+        self.assertGreater(response.context["issuances"][0]["id"], 1)
         response = self.client.get(url, {"sort": "equipment"})
-        names = [obj.equipment.name for obj in response.context["issuances"]]
+        names = [
+            obj["equipment_name"] for obj in response.context["issuances"]
+        ]
         self.assertEqual(names[0], "Монитор Dell 24")
 
     def test_historical_availability(self):
@@ -220,19 +231,42 @@ class WebPagesTests(TestCase):
         )
         self.assertIn("date", response.context["form"].errors)
 
+    def test_cancelled_issuance_does_not_block_equipment(self):
+        issue_date = date(2026, 9, 15)
+        Issuance.objects.create(
+            equipment_id=3, employee_id=2, issue_date=issue_date,
+            status=Issuance.Status.CANCELLED,
+        )
+        response = self.client.get(
+            reverse("equipment:available"), {"date": issue_date.isoformat()}
+        )
+        self.assertContains(response, "Принтер HP LaserJet")
+        self.assertNotContains(response, "Ноутбук Lenovo ThinkPad")
+        filtered = self.client.get("/issuances/", {"status": "cancelled"})
+        self.assertContains(filtered, "Принтер HP LaserJet")
+        self.assertNotContains(filtered, "Возвращено")
+        cancelled_count = Issuance.objects.cancelled().for_date(
+            issue_date
+        ).count()
+        self.assertEqual(cancelled_count, 1)
+
     def test_statistics_and_threshold(self):
         url = reverse("issuances:statistics")
+        Issuance.objects.create(
+            equipment_id=1, employee_id=1, issue_date=date(2026, 8, 1),
+            status=Issuance.Status.CANCELLED,
+        )
         response = self.client.get(url)
         self.assertEqual(
             response.context["totals"],
-            {"total": 2, "active": 1, "returned": 1},
+            {"total": 3, "active": 1, "cancelled": 1, "completed": 1},
         )
         self.assertEqual(
             [row["issuance_count"] for row in response.context["equipment"]],
-            [1, 1, 0],
+            [2, 1, 0],
         )
         self.assertContains(response, "Петрова Анна Сергеевна")
-        response = self.client.get(url, {"minimum": 2})
+        response = self.client.get(url, {"minimum": 3})
         self.assertContains(
             response, "Сотрудники с таким количеством выдач не найдены"
         )

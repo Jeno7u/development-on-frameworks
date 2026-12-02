@@ -13,4 +13,5 @@ urlpatterns = [
         views.equipment_detail,
         name="detail",
     ),
+    path("<slug:slug>/", views.equipment_detail, name="by-slug"),
 ]

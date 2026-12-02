@@ -13,7 +13,8 @@
   <dl class="detail-list d-flex flex-wrap gap-3 mb-4">
     <div><dt>Всего выдач</dt><dd>{{ totals.total }}</dd></div>
     <div><dt>Активных</dt><dd>{{ totals.active }}</dd></div>
-    <div><dt>Возвращенных</dt><dd>{{ totals.returned }}</dd></div>
+    <div><dt>Отменённых</dt><dd>{{ totals.cancelled }}</dd></div>
+    <div><dt>Возвращённых</dt><dd>{{ totals.completed }}</dd></div>
   </dl>
 
   <section class="mb-4" aria-labelledby="by-equipment">
@@ -27,7 +28,7 @@
           {% for item in equipment %}
             <tr>
               <td>{{ item.inventory_number }}</td>
-              <td><a href="{% url 'equipment:detail' item.id %}">{{ item.name }}</a></td>
+              <td><a href="{% url 'equipment:by-slug' item.slug %}">{{ item.name }}</a></td>
               <td>{{ item.issuance_count }}</td>
             </tr>
           {% empty %}

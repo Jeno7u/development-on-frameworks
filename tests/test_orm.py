@@ -24,10 +24,10 @@ class ImportTests(TestCase):
         self.assertEqual(
             list(Issuance.objects.order_by("pk").values_list(
                 "pk", "equipment_id", "employee_id", "issue_date",
-                "is_returned", "return_date",
+                "status", "return_date",
             )),
-            [(1, 1, 1, date(2026, 9, 15), False, None),
-             (2, 2, 2, date(2026, 9, 1), True, None)],
+            [(1, 1, 1, date(2026, 9, 15), "active", None),
+             (2, 2, 2, date(2026, 9, 1), "completed", None)],
         )
 
     def test_conflict_rolls_back_import(self):
@@ -63,11 +63,11 @@ class ModelTests(TestCase):
         self.assertEqual(self.equipment.issuances.get(), issuance)
         self.assertEqual(self.employee.issuances.get(), issuance)
 
-        persisted.is_returned = True
+        persisted.status = Issuance.Status.COMPLETED
         persisted.return_date = date(2026, 11, 2)
-        persisted.save(update_fields=["is_returned", "return_date"])
+        persisted.save(update_fields=["status", "return_date"])
         issuance.refresh_from_db()
-        self.assertTrue(issuance.is_returned)
+        self.assertEqual(issuance.status, Issuance.Status.COMPLETED)
         self.assertEqual(issuance.return_date, date(2026, 11, 2))
         with self.assertRaises(ProtectedError):
             self.equipment.delete()
@@ -80,10 +80,22 @@ class ModelTests(TestCase):
         self.equipment.delete()
         self.employee.delete()
 
+    def test_slug_is_stable_and_database_updates_repair_flag(self):
+        original = self.equipment.slug
+        self.assertTrue(original.isascii())
+        self.assertTrue(self.equipment.is_under_repair)
+        self.equipment.name = "Другое название"
+        self.equipment.status = "Рабочее"
+        self.equipment.save()
+        self.equipment.refresh_from_db()
+        self.assertEqual(self.equipment.slug, original)
+        self.assertFalse(self.equipment.is_under_repair)
+
     def test_return_cannot_precede_issue(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Issuance.objects.create(
                 equipment=self.equipment, employee=self.employee,
-                issue_date=date(2026, 11, 2), is_returned=True,
+                issue_date=date(2026, 11, 2),
+                status=Issuance.Status.COMPLETED,
                 return_date=date(2026, 11, 1),
             )

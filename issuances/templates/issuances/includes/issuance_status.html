@@ -1,9 +1,1 @@
-{% if issuance.is_returned %}
-  <span class="status-badge status-badge--returned">
-    Возвращено
-  </span>
-{% else %}
-  <span class="status-badge status-badge--active">
-    Активно
-  </span>
-{% endif %}
+<span class="status-badge status-badge--{{ issuance.status }}">{{ label }}</span>

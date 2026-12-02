@@ -1,7 +1,7 @@
 """Каталог оборудования и поиск по истории выдач."""
 import re
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.utils.timezone import localdate
 
@@ -34,10 +34,11 @@ def equipment_list(request):
     )
 
 
-def equipment_detail(request, equipment_id):
+def equipment_detail(request, equipment_id=None, slug=None):
     """Показать карточку оборудования или ответ 404."""
+    lookup = {"pk": equipment_id} if slug is None else {"slug": slug}
     try:
-        item = Equipment.objects.get(pk=equipment_id)
+        item = Equipment.objects.get(**lookup)
     except Equipment.DoesNotExist:
         item = None
     return render(
@@ -58,19 +59,15 @@ def equipment_availability(request):
     if form.is_valid():
         selected_date = form.cleaned_data["date"]
         historical = selected_date < today
-        issued_by_date = Issuance.objects.filter(
-            equipment_id=OuterRef("pk"), issue_date__lte=selected_date
-        )
-        occupied = issued_by_date.filter(
-            Q(is_returned=False) | Q(return_date__gt=selected_date)
-        )
+        related = Issuance.objects.filter(equipment_id=OuterRef("pk"))
+        occupied = related.occupying_on(selected_date)
         items = Equipment.objects.exclude(Exists(occupied)).order_by(
             "inventory_number", "pk"
         )
         if historical:
             items = items.annotate(
-                availability_unknown=Exists(issued_by_date.filter(
-                    is_returned=True, return_date__isnull=True
+                availability_unknown=Exists(related.completed().filter(
+                    issue_date__lte=selected_date, return_date__isnull=True
                 ))
             )
         available = []

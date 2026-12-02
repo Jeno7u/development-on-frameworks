@@ -7,3 +7,4 @@ class IssuancesConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "issuances"
+    verbose_name = "Учёт выдач"

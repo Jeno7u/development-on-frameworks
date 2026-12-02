@@ -3,7 +3,7 @@ from django import forms
 
 from equipment.models import Equipment
 
-from .models import Employee
+from .models import Employee, Issuance
 
 ISSUANCE_SORTS = {
     "newest": ("-issue_date", "-pk"),
@@ -14,6 +14,11 @@ ISSUANCE_SORTS = {
 
 
 class IssuanceFilterForm(forms.Form):
+    status = forms.ChoiceField(
+        choices=Issuance.Status.choices,
+        required=False,
+        widget=forms.HiddenInput,
+    )
     date = forms.DateField(
         label="Дата выдачи",
         required=False,

@@ -5,7 +5,7 @@
   </div>
   <h2>{{ item.name|default:"Без названия" }}</h2>
   <p>Состояние: {{ item.status|default:"Не указано" }}</p>
-  <a class="stretched-link" href="{% url 'equipment:detail' item.id %}">
+  <a class="stretched-link" href="{{ item.get_absolute_url }}">
     Подробнее
   </a>
 </article>

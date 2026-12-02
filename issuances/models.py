@@ -5,30 +5,74 @@ from django.db import models
 class Employee(models.Model):
     """Сотрудник, получающий оборудование."""
 
-    name = models.CharField(max_length=200)
-    email = models.EmailField()
+    name = models.CharField("ФИО", max_length=200)
+    email = models.EmailField("Электронная почта")
+
+    class Meta:
+        verbose_name = "Сотрудник"
+        verbose_name_plural = "Сотрудники"
 
     def __str__(self):
         return self.name
 
 
+class IssuanceQuerySet(models.QuerySet):
+    """Выборки журнала по состоянию и дате."""
+
+    def active(self):
+        return self.filter(status=Issuance.Status.ACTIVE)
+
+    def cancelled(self):
+        return self.filter(status=Issuance.Status.CANCELLED)
+
+    def completed(self):
+        return self.filter(status=Issuance.Status.COMPLETED)
+
+    def for_date(self, date):
+        return self.filter(issue_date=date)
+
+    def occupying_on(self, date):
+        """Выдачи, которые занимали позицию на выбранную дату."""
+        return self.filter(issue_date__lte=date).filter(
+            models.Q(status=Issuance.Status.ACTIVE)
+            | models.Q(status=Issuance.Status.COMPLETED, return_date__gt=date)
+        )
+
+
 class Issuance(models.Model):
     """Выдача конкретной единицы оборудования сотруднику."""
 
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Активно"
+        CANCELLED = "cancelled", "Отменено"
+        COMPLETED = "completed", "Возвращено"
+
     equipment = models.ForeignKey(
         "equipment.Equipment",
+        verbose_name="Оборудование",
         on_delete=models.PROTECT,
         related_name="issuances",
         db_index=False,
     )
     employee = models.ForeignKey(
-        Employee, on_delete=models.PROTECT, related_name="issuances"
+        Employee, verbose_name="Сотрудник",
+        on_delete=models.PROTECT, related_name="issuances",
     )
-    issue_date = models.DateField()
-    is_returned = models.BooleanField(default=False)
-    return_date = models.DateField(null=True, blank=True)
+    issue_date = models.DateField("Дата выдачи")
+    status = models.CharField(
+        "Статус выдачи", max_length=12, choices=Status.choices,
+        default=Status.ACTIVE,
+    )
+    return_date = models.DateField(
+        "Дата возврата", null=True, blank=True,
+        help_text="Дата возврата может быть неизвестна.",
+    )
+
+    objects = IssuanceQuerySet.as_manager()
 
     class Meta:
+        verbose_name = "Выдача"
+        verbose_name_plural = "Выдачи"
         indexes = [
             models.Index(
                 fields=["equipment", "issue_date"],
@@ -37,14 +81,20 @@ class Issuance(models.Model):
         ]
         constraints = [
             models.CheckConstraint(
+                condition=models.Q(
+                    status__in=("active", "cancelled", "completed")
+                ),
+                name="issuance_known_status",
+            ),
+            models.CheckConstraint(
                 condition=(
                     models.Q(return_date__isnull=True)
                     | models.Q(
-                        is_returned=True,
+                        status="completed",
                         return_date__gte=models.F("issue_date"),
                     )
                 ),
-                name="issuance_valid_return_date",
+                name="issuance_completed_return_date",
             ),
         ]
 

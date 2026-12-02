@@ -286,9 +286,14 @@ body.site-body {
   background: #fff0dc;
 }
 
-.status-badge--returned {
+.status-badge--completed {
   color: #596579;
   background: #e9edf3;
+}
+
+.status-badge--cancelled {
+  color: #943630;
+  background: #fae5e3;
 }
 
 .detail-card {
