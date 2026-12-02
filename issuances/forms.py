@@ -1,5 +1,7 @@
-"""GET-фильтры журнала и статистики выдач."""
+"""Фильтрация журнала, оформление и редактирование выдачи."""
 from django import forms
+from django.db.models import Q
+from django.utils import timezone
 
 from equipment.models import Equipment
 
@@ -81,3 +83,64 @@ class IssuanceStatisticsForm(forms.Form):
         initial=1,
         widget=forms.NumberInput(attrs={"class": "form-control"}),
     )
+
+
+class IssuanceForm(forms.ModelForm):
+    class Meta:
+        model = Issuance
+        fields = ("equipment", "employee", "issue_date", "note")
+        widgets = {
+            "equipment": forms.Select(attrs={"class": "form-select"}),
+            "employee": forms.Select(attrs={"class": "form-select"}),
+            "issue_date": forms.DateInput(
+                format="%Y-%m-%d",
+                attrs={"type": "date", "class": "form-control"},
+            ),
+            "note": forms.Textarea(
+                attrs={"class": "form-control", "rows": 3}
+            ),
+        }
+        help_texts = {
+            "equipment": "Оборудование можно оформить после возврата "
+                         "или отмены предыдущей выдачи.",
+            "issue_date": "При создании укажите сегодняшнюю или будущую дату.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["equipment"].queryset = Equipment.objects.order_by(
+            "inventory_number", "pk"
+        )
+        self.fields["employee"].queryset = Employee.objects.order_by(
+            "name", "pk"
+        )
+
+    def clean_issue_date(self):
+        issue_date = self.cleaned_data["issue_date"]
+        if (
+            issue_date < timezone.localdate()
+            and issue_date != self.instance.issue_date
+        ):
+            raise forms.ValidationError(
+                "Нельзя оформить выдачу на прошедшую дату."
+            )
+        return issue_date
+
+    def clean(self):
+        cleaned_data = super().clean()
+        equipment = cleaned_data.get("equipment")
+        issue_date = cleaned_data.get("issue_date")
+        if equipment and issue_date:
+            conflicts = Issuance.objects.filter(equipment=equipment).exclude(
+                pk=self.instance.pk
+            ).filter(
+                Q(status=Issuance.Status.ACTIVE) | Q(
+                    status=Issuance.Status.COMPLETED,
+                    return_date__gt=issue_date,
+                )
+            )
+            if conflicts.exists():
+                raise forms.ValidationError(
+                    "Оборудование занято на выбранную дату."
+                )
+        return cleaned_data

@@ -29,6 +29,9 @@ class Equipment(models.Model):
     slug = models.SlugField(
         "Адрес карточки", max_length=100, unique=True, editable=False
     )
+    image = models.ImageField(
+        "Фотография", upload_to="equipment/", blank=True
+    )
     is_under_repair = models.GeneratedField(
         verbose_name="На ремонте",
         expression=models.Case(

@@ -39,6 +39,12 @@
           <dt>Дата выдачи</dt>
           <dd>{{ issuance.issue_date|date:"Y-m-d" }}</dd>
         </div>
+        {% if issuance.note %}
+          <div>
+            <dt>Комментарий</dt>
+            <dd>{{ issuance.note|linebreaksbr }}</dd>
+          </div>
+        {% endif %}
         {% if issuance.status == "completed" %}
           <div>
             <dt>Дата возврата</dt>
@@ -46,6 +52,12 @@
           </div>
         {% endif %}
       </dl>
+      {% if issuance.status == "active" %}
+        <div class="d-flex flex-wrap gap-2 mt-4">
+          <a class="btn btn-primary" href="{% url 'issuances:edit' issuance.id %}">Редактировать</a>
+          {% include "issuances/includes/cancel_form.html" %}
+        </div>
+      {% endif %}
     </article>
   {% else %}
     <section class="empty-state">

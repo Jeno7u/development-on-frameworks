@@ -67,6 +67,7 @@ class Issuance(models.Model):
         "Дата возврата", null=True, blank=True,
         help_text="Дата возврата может быть неизвестна.",
     )
+    note = models.TextField("Комментарий", blank=True, max_length=500)
 
     objects = IssuanceQuerySet.as_manager()
 
@@ -100,3 +101,12 @@ class Issuance(models.Model):
 
     def __str__(self):
         return f"Выдача №{self.pk}"
+
+    def cancel(self):
+        """Отменить выдачу, если её статус ещё активен."""
+        changed = type(self).objects.active().filter(pk=self.pk).update(
+            status=self.Status.CANCELLED
+        )
+        if changed:
+            self.status = self.Status.CANCELLED
+        return bool(changed)

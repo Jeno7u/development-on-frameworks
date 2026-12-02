@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{% if issuance %}Изменить выдачу{% else %}Новая выдача{% endif %} - Equipment Service{% endblock %}
+
+{% block content %}
+  <article class="detail-card form-card">
+    <header class="mb-4">
+      <h1>{% if issuance %}Изменить выдачу №{{ issuance.pk }}{% else %}Новая выдача{% endif %}</h1>
+    </header>
+    <form method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit">{% if issuance %}Сохранить{% else %}Оформить выдачу{% endif %}</button>
+        {% if issuance %}
+          <a class="btn btn-outline-secondary" href="{% url 'issuances:detail' issuance.pk %}">Назад</a>
+        {% else %}
+          <a class="btn btn-outline-secondary" href="{% url 'issuances:list' %}">К журналу</a>
+        {% endif %}
+      </div>
+    </form>
+  </article>
+{% endblock %}

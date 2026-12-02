@@ -1,13 +1,24 @@
 """Журнал выдач, карточки и статистика через Django ORM."""
 import re
+from contextlib import nullcontext
 
+from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, F, Q
-from django.shortcuts import render
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.timezone import localdate
+from django.views.decorators.http import require_http_methods, require_POST
 
 from equipment.models import Equipment
 
-from .forms import ISSUANCE_SORTS, IssuanceFilterForm, IssuanceStatisticsForm
+from .forms import (
+    ISSUANCE_SORTS,
+    IssuanceFilterForm,
+    IssuanceForm,
+    IssuanceStatisticsForm,
+)
 from .models import Employee, Issuance
 
 ISSUANCES_PER_PAGE = 10
@@ -32,7 +43,9 @@ def issuance_list(request):
     if form.is_valid():
         filters = form.cleaned_data
         rows = Issuance.objects.all()
-        if filters["status"]:
+        if filters["status"] == Issuance.Status.ACTIVE:
+            rows = rows.active()
+        elif filters["status"]:
             rows = rows.filter(status=filters["status"])
         if filters["date"]:
             rows = rows.for_date(filters["date"])
@@ -86,6 +99,43 @@ def issuance_detail(request, issuance_id):
         {"issuance": issuance},
         status=404 if issuance is None else 200,
     )
+
+
+@require_http_methods(["GET", "POST"])
+def issuance_form(request, issuance_id=None):
+    """Создать или изменить активную выдачу через одну форму."""
+    is_post = request.method == "POST"
+    # На SQLite транзакция начинается с резерва записи до проверки занятости.
+    with transaction.atomic() if is_post else nullcontext():
+        issuance = None
+        if issuance_id is not None:
+            issuance = get_object_or_404(
+                Issuance.objects.active(), pk=issuance_id
+            )
+        form = IssuanceForm(
+            request.POST if is_post else None,
+            instance=issuance,
+            initial={"issue_date": localdate()} if issuance is None else None,
+        )
+        if is_post and form.is_valid():
+            saved = form.save()
+            message = "Изменения сохранены." if issuance else "Выдача создана."
+            messages.success(request, message)
+            return redirect("issuances:detail", issuance_id=saved.pk)
+    return render(
+        request, "issuances/issuance_form.html",
+        {"form": form, "issuance": issuance},
+    )
+
+
+@require_POST
+def issuance_cancel(request, issuance_id):
+    """Отменить активную выдачу с сохранением записи в журнале."""
+    issuance = get_object_or_404(Issuance.objects.active(), pk=issuance_id)
+    if not issuance.cancel():
+        raise Http404
+    messages.success(request, "Выдача отменена.")
+    return redirect("issuances:detail", issuance_id=issuance.pk)
 
 
 def issuance_statistics(request):

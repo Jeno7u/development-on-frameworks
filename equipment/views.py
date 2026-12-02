@@ -2,12 +2,18 @@
 import re
 
 from django.db.models import Exists, OuterRef
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.timezone import localdate
+from django.views.decorators.http import require_http_methods
 
 from issuances.models import Issuance
 
-from .forms import AvailabilitySearchForm, InventorySearchForm
+from .forms import (
+    AvailabilitySearchForm,
+    EquipmentPhotoForm,
+    InventorySearchForm,
+)
 from .models import Equipment
 
 
@@ -46,6 +52,27 @@ def equipment_detail(request, equipment_id=None, slug=None):
         "equipment/equipment_detail.html",
         {"item": item, "is_available": bool(item and item.is_available)},
         status=404 if item is None else 200,
+    )
+
+
+@require_http_methods(["GET", "POST"])
+def equipment_photo(request, slug):
+    """Загрузить фотографию для существующей позиции каталога."""
+    item = get_object_or_404(Equipment, slug=slug)
+    is_post = request.method == "POST"
+    form = EquipmentPhotoForm(
+        request.POST if is_post else None,
+        request.FILES if is_post else None,
+        instance=item,
+    )
+    if is_post and form.is_valid():
+        item = form.save(commit=False)
+        item.save(update_fields=["image"])
+        messages.success(request, "Фотография сохранена.")
+        return redirect(item.get_absolute_url())
+    return render(
+        request, "equipment/equipment_photo.html",
+        {"form": form, "item": item},
     )
 
 

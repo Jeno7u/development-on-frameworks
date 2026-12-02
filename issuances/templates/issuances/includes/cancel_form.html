@@ -1,0 +1,4 @@
+<form class="d-inline-block position-relative z-2" method="post" action="{% url 'issuances:cancel' issuance.id %}">
+  {% csrf_token %}
+  <button class="btn btn-outline-danger" type="submit">Отменить выдачу</button>
+</form>

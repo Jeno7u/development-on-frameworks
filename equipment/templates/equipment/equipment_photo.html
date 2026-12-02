@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Фотография оборудования - Equipment Service{% endblock %}
+
+{% block content %}
+  <article class="detail-card form-card">
+    <header class="mb-4">
+      <h1>Фотография оборудования</h1>
+      <p class="mt-2 mb-0">{{ item.name }}</p>
+    </header>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit">Загрузить фотографию</button>
+        <a class="btn btn-outline-secondary" href="{{ item.get_absolute_url }}">К карточке</a>
+      </div>
+    </form>
+  </article>
+{% endblock %}

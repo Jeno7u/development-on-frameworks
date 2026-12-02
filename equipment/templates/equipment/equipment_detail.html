@@ -18,6 +18,9 @@
         </div>
         {% include "equipment/includes/equipment_status.html" %}
       </header>
+      {% if item.image %}
+        <img class="equipment-photo img-fluid rounded mt-4" src="{{ item.image.url }}" alt="Фото {{ item.name }}">
+      {% endif %}
       <dl class="detail-list">
         <div>
           <dt>ID</dt>
@@ -32,6 +35,9 @@
           <dd>{{ item.status|default:"Не указано" }}</dd>
         </div>
       </dl>
+      <a class="btn btn-outline-primary mt-4" href="{% url 'equipment:photo' item.slug %}">
+        {% if item.image %}Заменить фотографию{% else %}Загрузить фотографию{% endif %}
+      </a>
     </article>
   {% else %}
     <section class="empty-state">

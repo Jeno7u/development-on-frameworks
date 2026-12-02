@@ -9,7 +9,12 @@
     </div>
     {% include "issuances/includes/issuance_status.html" with label=issuance.status_label %}
   </div>
-  <a class="stretched-link" href="{% url 'issuances:detail' issuance.id %}">
-    Подробнее
-  </a>
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <a class="stretched-link" href="{% url 'issuances:detail' issuance.id %}">
+      Подробнее
+    </a>
+    {% if issuance.status == "active" %}
+      {% include "issuances/includes/cancel_form.html" %}
+    {% endif %}
+  </div>
 </article>
