@@ -13,14 +13,38 @@
     </p>
   </header>
 
+  <div class="d-flex flex-wrap gap-3 justify-content-between align-items-end mb-4">
+    <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+      <div>
+        {{ form.inventory_number.label_tag }}
+        {{ form.inventory_number }}
+      </div>
+      <button class="btn btn-primary" type="submit">Найти</button>
+      {% if is_filtered or form.errors %}
+        <a class="btn btn-outline-secondary" href="{% url 'equipment:list' %}">
+          Сбросить
+        </a>
+      {% endif %}
+    </form>
+    <a class="btn btn-outline-primary" href="{% url 'equipment:available' %}">
+      Проверить доступность на дату
+    </a>
+  </div>
+  {{ form.inventory_number.errors }}
+
+  {% if not form.errors %}
   <div class="card-grid">
     {% for item in equipment_items %}
       {% include "equipment/includes/equipment_card.html" %}
     {% empty %}
       <section class="empty-state">
-        <h2>Оборудование не добавлено</h2>
-        <p>В JSON-хранилище пока нет объектов Equipment.</p>
+        {% if is_filtered %}
+          <h2>По этому номеру ничего не найдено</h2>
+        {% else %}
+          <h2>Оборудование не добавлено</h2>
+        {% endif %}
       </section>
     {% endfor %}
   </div>
+  {% endif %}
 {% endblock %}

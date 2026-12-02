@@ -6,20 +6,33 @@
   <header class="page-heading">
     <div>
       <p class="section-kicker">Журнал операций</p>
-      <h1>Выдачи оборудования</h1>
+      <h1>{% if active_only %}Активные выдачи{% else %}Выдачи оборудования{% endif %}</h1>
     </div>
     <p class="page-heading__count">
       Всего выдач: {{ issuances|length }}
     </p>
   </header>
 
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <a class="btn btn-outline-primary{% if not active_only %} active{% endif %}"
+       href="{% url 'issuances:list' %}"{% if not active_only %} aria-current="page"{% endif %}>
+      Все выдачи
+    </a>
+    <a class="btn btn-outline-primary{% if active_only %} active{% endif %}"
+       href="{% url 'issuances:list' %}?active=1"{% if active_only %} aria-current="page"{% endif %}>
+      Активные выдачи
+    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'issuances:statistics' %}">
+      Статистика
+    </a>
+  </div>
+
   <div class="issuance-list">
     {% for issuance in issuances %}
       {% include "issuances/includes/issuance_card.html" %}
     {% empty %}
       <section class="empty-state">
-        <h2>Выдач пока нет</h2>
-        <p>В JSON-хранилище отсутствуют объекты Issuance.</p>
+        <h2>{% if active_only %}Активных выдач нет{% else %}Выдач пока нет{% endif %}</h2>
       </section>
     {% endfor %}
   </div>

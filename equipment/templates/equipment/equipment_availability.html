@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Доступность оборудования - Equipment Service{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    <h1>Доступность оборудования на дату</h1>
+    <a class="btn btn-outline-secondary" href="{% url 'equipment:list' %}">
+      К каталогу
+    </a>
+  </header>
+
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div>
+      {{ form.date.label_tag }}
+      {{ form.date }}
+    </div>
+    <button class="btn btn-primary" type="submit">Проверить</button>
+  </form>
+  {{ form.date.errors }}
+
+  {% if selected_date %}
+    <h2 class="h4 mt-4">Свободно на {{ selected_date|date:"d.m.Y" }}</h2>
+    <div class="card-grid">
+      {% for item in available %}
+        {% include "equipment/includes/equipment_card.html" %}
+      {% empty %}
+        <section class="empty-state">
+          <h3 class="h5">Свободное оборудование не найдено</h3>
+        </section>
+      {% endfor %}
+    </div>
+    {% if unknown %}
+      <h2 class="h4 mt-4">Доступность неизвестна</h2>
+      <p>В журнале есть возвраты без даты, поэтому эти позиции могли быть выданы в выбранный день.</p>
+      <div class="card-grid">
+        {% for item in unknown %}
+          {% include "equipment/includes/equipment_card.html" %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,21 +1,22 @@
-"""Веб-представления выдач из JSON-хранилища ПР3."""
+"""Веб-представления журнала и статистики выдач из SQLite."""
+from contextlib import closing
+
 from django.shortcuts import render
 
-from models.issuances import find_issuance_by_id
-from storage import load_employees, load_equipment, load_issuances
+from db.database import QUERIES, get_connection
 
-
-def _load_issuance_data():
-    """Загрузить выдачи вместе со связанными объектами."""
-    equipment_items = load_equipment()
-    employees = load_employees()
-    return load_issuances(equipment_items, employees)
+from .forms import IssuanceStatisticsForm
 
 
 def issuance_list(request):
-    """Показать список выдач оборудования."""
+    """Показать журнал выдач или только открытые выдачи."""
+    active_only = request.GET.get("active") == "1"
+    query = "active_issuances" if active_only else "issuance_list"
+    with closing(get_connection(read_only=True)) as connection:
+        issuances = connection.execute(QUERIES[query]).fetchall()
     context = {
-        "issuances": _load_issuance_data(),
+        "issuances": issuances,
+        "active_only": active_only,
     }
     return render(
         request,
@@ -26,10 +27,10 @@ def issuance_list(request):
 
 def issuance_detail(request, issuance_id):
     """Показать карточку выдачи или ответ 404."""
-    issuance = find_issuance_by_id(
-        _load_issuance_data(),
-        issuance_id,
-    )
+    with closing(get_connection(read_only=True)) as connection:
+        issuance = connection.execute(
+            QUERIES["issuance_detail"], (str(issuance_id),)
+        ).fetchone()
     context = {
         "issuance": issuance,
     }
@@ -38,4 +39,32 @@ def issuance_detail(request, issuance_id):
         "issuances/issuance_detail.html",
         context,
         status=404 if issuance is None else 200,
+    )
+
+
+def issuance_statistics(request):
+    """Показать общие итоги и группировки по оборудованию и сотрудникам."""
+    form = IssuanceStatisticsForm(
+        request.GET if "minimum" in request.GET else {"minimum": 1}
+    )
+    with closing(get_connection(read_only=True)) as connection:
+        totals = connection.execute(QUERIES["issuance_totals"]).fetchone()
+        equipment = connection.execute(
+            QUERIES["issuances_by_equipment"]
+        ).fetchall()
+        employees = []
+        if form.is_valid():
+            employees = connection.execute(
+                QUERIES["issuances_by_employee"],
+                (form.cleaned_data["minimum"],),
+            ).fetchall()
+    return render(
+        request,
+        "issuances/issuance_statistics.html",
+        {
+            "totals": totals,
+            "equipment": equipment,
+            "employees": employees,
+            "form": form,
+        },
     )
