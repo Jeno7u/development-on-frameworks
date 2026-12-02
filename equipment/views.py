@@ -1,52 +1,49 @@
-"""Веб-представления оборудования из SQLite."""
-from contextlib import closing
+"""Каталог оборудования и поиск по истории выдач."""
+import re
 
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import render
 from django.utils.timezone import localdate
 
-from db.database import QUERIES, get_connection
+from issuances.models import Issuance
 
 from .forms import AvailabilitySearchForm, InventorySearchForm
+from .models import Equipment
 
 
 def equipment_list(request):
-    """Показать каталог или результаты поиска по инвентарному номеру."""
+    """Показать каталог с фильтрами по номеру и названию."""
     form = InventorySearchForm(request.GET)
-    items = []
-    inventory_number = None
+    items = Equipment.objects.none()
+    is_filtered = False
     if form.is_valid():
         inventory_number = form.cleaned_data["inventory_number"]
-        with closing(get_connection(read_only=True)) as connection:
-            if inventory_number is None:
-                items = connection.execute(
-                    QUERIES["equipment_list"]
-                ).fetchall()
-            else:
-                items = connection.execute(
-                    QUERIES["equipment_by_inventory"], (inventory_number,)
-                ).fetchall()
-    context = {
-        "equipment_items": items,
-        "form": form,
-        "is_filtered": inventory_number is not None,
-    }
+        query = form.cleaned_data["q"]
+        is_filtered = inventory_number is not None or bool(query)
+        items = Equipment.objects.all().order_by("inventory_number", "pk")
+        if inventory_number is not None:
+            items = items.filter(inventory_number=inventory_number).order_by(
+                "pk"
+            )
+        if query:
+            items = items.filter(name__iregex=re.escape(query))
     return render(
         request,
         "equipment/equipment_list.html",
-        context,
+        {"equipment_items": items, "form": form, "is_filtered": is_filtered},
     )
 
 
 def equipment_detail(request, equipment_id):
     """Показать карточку оборудования или ответ 404."""
-    with closing(get_connection(read_only=True)) as connection:
-        item = connection.execute(
-            QUERIES["equipment_detail"], (str(equipment_id),)
-        ).fetchone()
+    try:
+        item = Equipment.objects.get(pk=equipment_id)
+    except Equipment.DoesNotExist:
+        item = None
     return render(
         request,
         "equipment/equipment_detail.html",
-        {"item": item, "is_available": bool(item and item["is_available"])},
+        {"item": item, "is_available": bool(item and item.is_available)},
         status=404 if item is None else 200,
     )
 
@@ -60,18 +57,29 @@ def equipment_availability(request):
     context = {"form": form}
     if form.is_valid():
         selected_date = form.cleaned_data["date"]
-        with closing(get_connection(read_only=True)) as connection:
-            items = connection.execute(
-                QUERIES["availability_on_date"],
-                (selected_date.isoformat(), today.isoformat()),
-            ).fetchall()
+        historical = selected_date < today
+        issued_by_date = Issuance.objects.filter(
+            equipment_id=OuterRef("pk"), issue_date__lte=selected_date
+        )
+        occupied = issued_by_date.filter(
+            Q(is_returned=False) | Q(return_date__gt=selected_date)
+        )
+        items = Equipment.objects.exclude(Exists(occupied)).order_by(
+            "inventory_number", "pk"
+        )
+        if historical:
+            items = items.annotate(
+                availability_unknown=Exists(issued_by_date.filter(
+                    is_returned=True, return_date__isnull=True
+                ))
+            )
         available = []
         unknown = []
         for item in items:
-            if item["availability_status"] == "available":
-                available.append(item)
-            else:
+            if historical and item.availability_unknown:
                 unknown.append(item)
+            else:
+                available.append(item)
         context.update(
             selected_date=selected_date, available=available, unknown=unknown
         )

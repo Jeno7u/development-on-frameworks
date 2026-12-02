@@ -1,8 +1,8 @@
-{% if item.availability_status == "unknown" %}
+{% if availability_status == "unknown" %}
   <span class="status-badge status-badge--issued">
     Дата возврата неизвестна
   </span>
-{% elif item.is_available or item.availability_status == "available" %}
+{% elif item.is_available or availability_status == "available" %}
   <span class="status-badge status-badge--available">
     Доступно
   </span>

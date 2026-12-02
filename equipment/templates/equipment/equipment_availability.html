@@ -23,7 +23,7 @@
     <h2 class="h4 mt-4">Свободно на {{ selected_date|date:"d.m.Y" }}</h2>
     <div class="card-grid">
       {% for item in available %}
-        {% include "equipment/includes/equipment_card.html" %}
+        {% include "equipment/includes/equipment_card.html" with availability_status="available" %}
       {% empty %}
         <section class="empty-state">
           <h3 class="h5">Свободное оборудование не найдено</h3>
@@ -35,7 +35,7 @@
       <p>В журнале есть возвраты без даты, поэтому эти позиции могли быть выданы в выбранный день.</p>
       <div class="card-grid">
         {% for item in unknown %}
-          {% include "equipment/includes/equipment_card.html" %}
+          {% include "equipment/includes/equipment_card.html" with availability_status="unknown" %}
         {% endfor %}
       </div>
     {% endif %}

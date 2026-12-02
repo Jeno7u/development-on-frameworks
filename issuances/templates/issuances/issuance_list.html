@@ -8,18 +8,20 @@
       <p class="section-kicker">Журнал операций</p>
       <h1>{% if active_only %}Активные выдачи{% else %}Выдачи оборудования{% endif %}</h1>
     </div>
-    <p class="page-heading__count">
-      Всего выдач: {{ issuances|length }}
-    </p>
+    {% if page_obj != None %}
+      <p class="page-heading__count">
+        Всего выдач: {{ page_obj.paginator.count }}
+      </p>
+    {% endif %}
   </header>
 
   <div class="d-flex flex-wrap gap-2 mb-4">
     <a class="btn btn-outline-primary{% if not active_only %} active{% endif %}"
-       href="{% url 'issuances:list' %}"{% if not active_only %} aria-current="page"{% endif %}>
+       href="{% url 'issuances:list' %}{% querystring active=None page=None %}"{% if not active_only %} aria-current="page"{% endif %}>
       Все выдачи
     </a>
     <a class="btn btn-outline-primary{% if active_only %} active{% endif %}"
-       href="{% url 'issuances:list' %}?active=1"{% if active_only %} aria-current="page"{% endif %}>
+       href="{% url 'issuances:list' %}{% querystring active="1" page=None %}"{% if active_only %} aria-current="page"{% endif %}>
       Активные выдачи
     </a>
     <a class="btn btn-outline-secondary" href="{% url 'issuances:statistics' %}">
@@ -27,13 +29,46 @@
     </a>
   </div>
 
-  <div class="issuance-list">
-    {% for issuance in issuances %}
-      {% include "issuances/includes/issuance_card.html" %}
-    {% empty %}
-      <section class="empty-state">
-        <h2>{% if active_only %}Активных выдач нет{% else %}Выдач пока нет{% endif %}</h2>
-      </section>
-    {% endfor %}
-  </div>
+  <form method="get" class="mb-4">
+    {% if active_only %}<input type="hidden" name="active" value="1">{% endif %}
+    <div class="row g-2">
+      {% for field in form %}
+        <div class="col-12 col-sm-6 col-lg">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="submit" class="btn btn-primary">Применить</button>
+      <a class="btn btn-outline-secondary" href="{% url 'issuances:list' %}{% if active_only %}?active=1{% endif %}">
+        Сбросить фильтры
+      </a>
+    </div>
+  </form>
+
+  {% if page_obj != None %}
+    <div class="issuance-list">
+      {% for issuance in issuances %}
+        {% include "issuances/includes/issuance_card.html" %}
+      {% empty %}
+        <section class="empty-state">
+          <h2>Нет выдач по заданным условиям</h2>
+        </section>
+      {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <nav class="d-flex flex-wrap align-items-center gap-3 mt-4" aria-label="Страницы журнала">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-outline-secondary" href="{% querystring page=page_obj.previous_page_number %}">Назад</a>
+        {% endif %}
+        <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-outline-secondary" href="{% querystring page=page_obj.next_page_number %}">Вперёд</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% endif %}
 {% endblock %}

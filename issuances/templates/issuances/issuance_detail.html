@@ -23,26 +23,26 @@
           <dt>Оборудование</dt>
           <dd>
             <a href="{% url 'equipment:detail' issuance.equipment_id %}">
-              {{ issuance.equipment_name|default:"Без названия" }}
+              {{ issuance.equipment.name|default:"Без названия" }}
             </a>
           </dd>
         </div>
         <div>
           <dt>Сотрудник</dt>
-          <dd>{{ issuance.employee_name|default:"Не указан" }}</dd>
+          <dd>{{ issuance.employee.name|default:"Не указан" }}</dd>
         </div>
         <div>
           <dt>Электронная почта</dt>
-          <dd>{{ issuance.employee_email|default:"Не указана" }}</dd>
+          <dd>{{ issuance.employee.email|default:"Не указана" }}</dd>
         </div>
         <div>
           <dt>Дата выдачи</dt>
-          <dd>{{ issuance.issue_date|default:"Не указана" }}</dd>
+          <dd>{{ issuance.issue_date|date:"Y-m-d" }}</dd>
         </div>
         {% if issuance.is_returned %}
           <div>
             <dt>Дата возврата</dt>
-            <dd>{{ issuance.return_date|default:"Не указана" }}</dd>
+            <dd>{{ issuance.return_date|date:"Y-m-d"|default:"Не указана" }}</dd>
           </div>
         {% endif %}
       </dl>

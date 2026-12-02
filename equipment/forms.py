@@ -10,6 +10,12 @@ class InventorySearchForm(forms.Form):
         max_value=2**63 - 1,
         widget=forms.NumberInput(attrs={"class": "form-control"}),
     )
+    q = forms.CharField(
+        label="Название",
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
 
 
 class AvailabilitySearchForm(forms.Form):

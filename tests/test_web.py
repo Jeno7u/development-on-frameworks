@@ -1,33 +1,27 @@
 """Тесты маршрутов, шаблонов и статики Django-приложения."""
-from contextlib import closing
 from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from io import StringIO
 from unittest.mock import patch
 
+import pytest
 from django.contrib.staticfiles import finders
-from django.test import Client, SimpleTestCase, override_settings
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from db.database import get_connection
-from db.import_json import import_json
+from equipment.models import Equipment
 from homepage import views as homepage_views
+from issuances.models import Issuance
+
+pytestmark = pytest.mark.usefixtures("django_database")
 
 
-class WebPagesTests(SimpleTestCase):
+class WebPagesTests(TestCase):
     """Проверка базового цикла URL -> view -> response."""
 
-    def setUp(self):
-        """Создать отдельную базу для каждого теста."""
-        temp_dir = TemporaryDirectory()
-        self.addCleanup(temp_dir.cleanup)
-        database = patch(
-            "db.database.DATABASE_PATH", Path(temp_dir.name) / "test.sqlite"
-        )
-        database.start()
-        self.addCleanup(database.stop)
-        import_json()
-        self.client = Client()
+    @classmethod
+    def setUpTestData(cls):
+        call_command("import_pr7_data", stdout=StringIO())
 
     def test_homepage(self):
         response = self.client.get("/")
@@ -78,7 +72,8 @@ class WebPagesTests(SimpleTestCase):
         )
 
     def test_issuance_detail(self):
-        response = self.client.get("/issuances/1/")
+        with self.assertNumQueries(1):
+            response = self.client.get("/issuances/1/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Выдача №1")
         self.assertContains(response, "ivanov@example.com")
@@ -121,9 +116,8 @@ class WebPagesTests(SimpleTestCase):
         )
 
     def test_empty_equipment_list(self):
-        with closing(get_connection()) as connection, connection:
-            connection.execute("DELETE FROM issuances")
-            connection.execute("DELETE FROM equipment")
+        Issuance.objects.all().delete()
+        Equipment.objects.all().delete()
         response = self.client.get("/equipment/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Оборудование не добавлено")
@@ -140,7 +134,67 @@ class WebPagesTests(SimpleTestCase):
     def test_active_issuances(self):
         response = self.client.get("/issuances/", {"active": "1"})
         self.assertContains(response, "Иванов Иван Иванович")
-        self.assertNotContains(response, "Петрова Анна Сергеевна")
+        self.assertNotContains(response, "Возвращено")
+
+    def test_equipment_name_search(self):
+        response = self.client.get("/equipment/", {"q": "ноутбук"})
+        self.assertContains(response, "Ноутбук Lenovo ThinkPad")
+        self.assertNotContains(response, "Монитор Dell 24")
+        response = self.client.get(
+            "/equipment/", {"q": "ноутбук", "inventory_number": "10002"}
+        )
+        self.assertContains(response, "Оборудование не найдено")
+
+    def test_combined_issuance_filters(self):
+        url = reverse("issuances:list")
+        filters = {
+            "q": "иванов",
+            "date": "2026-09-15",
+            "equipment": 1,
+            "employee": 1,
+            "active": 1,
+        }
+        response = self.client.get(url, filters)
+        self.assertEqual(
+            [item.pk for item in response.context["issuances"]], [1]
+        )
+        filters["date"] = "2026-09-01"
+        response = self.client.get(url, filters)
+        self.assertContains(response, "Нет выдач по заданным условиям")
+        response = self.client.get(url, {"q": "petrova@example.com"})
+        self.assertContains(response, "Петрова Анна Сергеевна")
+
+    def test_invalid_issuance_filters(self):
+        response = self.client.get(
+            "/issuances/",
+            {"sort": "bad", "date": "2026-02-31", "employee": 55},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            set(response.context["form"].errors), {"sort", "date", "employee"}
+        )
+
+    def test_issuance_pagination_preserves_filters_and_sort(self):
+        issue_date = date(2026, 9, 15)
+        Issuance.objects.bulk_create([
+            Issuance(equipment_id=1, employee_id=1, issue_date=issue_date)
+            for _ in range(10)
+        ])
+        url = reverse("issuances:list")
+        filters = {"active": 1, "equipment": 1, "sort": "oldest"}
+        response = self.client.get(url, {**filters, "page": "not-a-number"})
+        self.assertEqual(response.context["page_obj"].number, 1)
+        self.assertEqual(response.context["issuances"][0].pk, 1)
+        self.assertContains(
+            response, "?active=1&amp;equipment=1&amp;sort=oldest&amp;page=2"
+        )
+        response = self.client.get(url, {**filters, "page": 2})
+        self.assertEqual(response.context["page_obj"].number, 2)
+        self.assertEqual(len(response.context["issuances"]), 1)
+        self.assertGreater(response.context["issuances"][0].pk, 1)
+        response = self.client.get(url, {"sort": "equipment"})
+        names = [obj.equipment.name for obj in response.context["issuances"]]
+        self.assertEqual(names[0], "Монитор Dell 24")
 
     def test_historical_availability(self):
         url = reverse("equipment:available")
@@ -150,14 +204,10 @@ class WebPagesTests(SimpleTestCase):
             self.assertContains(response, "Принтер HP LaserJet")
             self.assertNotContains(response, "Ноутбук Lenovo ThinkPad")
             self.assertEqual(
-                [row["id"] for row in response.context["unknown"]], [2]
+                [item.pk for item in response.context["unknown"]], [2]
             )
 
-            with closing(get_connection()) as connection, connection:
-                connection.execute(
-                    "UPDATE issuances SET return_date = ? WHERE id = ?",
-                    ("2026-09-10", 2),
-                )
+            Issuance.objects.filter(pk=2).update(return_date=date(2026, 9, 10))
             response = self.client.get(url, {"date": "2026-09-09"})
             self.assertNotContains(response, "Монитор Dell 24")
             response = self.client.get(url, {"date": "2026-09-10"})
@@ -173,7 +223,10 @@ class WebPagesTests(SimpleTestCase):
     def test_statistics_and_threshold(self):
         url = reverse("issuances:statistics")
         response = self.client.get(url)
-        self.assertEqual(tuple(response.context["totals"]), (2, 1, 1))
+        self.assertEqual(
+            response.context["totals"],
+            {"total": 2, "active": 1, "returned": 1},
+        )
         self.assertEqual(
             [row["issuance_count"] for row in response.context["equipment"]],
             [1, 1, 0],
