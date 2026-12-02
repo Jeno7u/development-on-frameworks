@@ -1,29 +1,50 @@
 # Сервис учета рабочего оборудования
 
 Учебное приложение на Python и Django для учета оборудования и его выдачи
-сотрудникам. Веб-версия работает с SQLite через Django ORM. В ПР10 настроены
-Django Admin, статусы выдач и анализ SQL через Django Debug Toolbar.
+сотрудникам. Веб-версия работает с SQLite через Django ORM. ПР11 добавляет
+пользовательские формы выдачи и загрузку фотографий оборудования.
 Консольная версия ПР3 использует исходные JSON-файлы.
 
 ## Запуск
 
 ```bash
-git clone -b pr10-django-admin https://github.com/Jeno7u/development-on-frameworks.git
+git clone -b pr11-django-forms https://github.com/Jeno7u/development-on-frameworks.git
 cd development-on-frameworks
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py import_pr7_data
-python manage.py createsuperuser
-python manage.py runserver --insecure
+DJANGO_DEBUG=1 python manage.py runserver 127.0.0.1:8000
 ```
 
 Сайт доступен по адресу <http://127.0.0.1:8000/>, административная панель —
 по адресу <http://127.0.0.1:8000/admin/>. Команда `createsuperuser` нужна для
-первого входа в локальную админку. Ключ `--insecure` включает раздачу статики
-сервером разработки при локальном `DEBUG = False`. Команда `python main.py`
-запускает консольную версию.
+первого входа в локальную админку. `DJANGO_DEBUG=1` включает раздачу медиафайлов
+средствами Django при локальном запуске. Команда `python main.py` запускает
+консольную версию.
+
+## Формы ПР11
+
+- В журнале выдач `IssuanceFilterForm` проверяет GET-параметры статуса,
+  даты, оборудования, сотрудника, поисковой строки и сортировки.
+- Кнопка «Новая выдача» открывает `IssuanceForm` с текущей датой.
+  Форма принимает оборудование, сотрудника, дату и необязательный
+  комментарий до 500 символов. Новая выдача получает статус `active`.
+- Из карточки активной выдачи можно открыть ту же форму с текущими
+  значениями. При проверке занятости запись исключается по своему ID.
+  Историческую дату можно оставить без изменения при редактировании.
+- Открытая выдача блокирует новое оформление той же позиции. Если у
+  закрытой записи есть дата возврата, позиция свободна с этой даты.
+  При POST проверка занятости и запись выполняются в одной короткой
+  транзакции SQLite с режимом `IMMEDIATE`.
+- Отмена выполняется POST-запросом и переводит активную выдачу в
+  `cancelled`. Она остаётся доступной в журнале. Изменяющие формы используют
+  CSRF-токен и перенаправляют на карточку после успешной записи.
+- В карточке оборудования можно загрузить или заменить фотографию.
+  `EquipmentPhotoForm` принимает PNG или JPEG размером до 5 МБ через
+  `multipart/form-data`. Путь к файлу хранится в модели, сам файл — в
+  `media/equipment/`. Каталог `media/` исключён из Git.
 
 ## Административная панель
 
@@ -47,9 +68,9 @@ python manage.py runserver --insecure
 
 | Модель | Поля |
 | --- | --- |
-| `equipment.Equipment` | `name`, положительный `inventory_number`, техническое состояние `status`, `is_available`, уникальный `slug`, вычисляемый `is_under_repair` |
+| `equipment.Equipment` | `name`, положительный `inventory_number`, техническое состояние `status`, `is_available`, уникальный `slug`, вычисляемый `is_under_repair`, необязательное `image` |
 | `issuances.Employee` | `name`, `email` |
-| `issuances.Issuance` | Внешние ключи `equipment` и `employee`, `issue_date`, статус `status`, необязательная `return_date` |
+| `issuances.Issuance` | Внешние ключи `equipment` и `employee`, `issue_date`, статус `status`, необязательные `return_date` и `note` |
 
 Первичные ключи создаются через `BigAutoField`. Внешние ключи используют
 `on_delete=PROTECT` для защиты истории и обратную связь `issuances`.
@@ -86,9 +107,13 @@ python manage.py runserver --insecure
 | `/` | Главная с количеством позиций каталога из общего контекста |
 | `/equipment/` | Каталог. Поиск по `inventory_number` и `q` |
 | `/equipment/noutbuk-lenovo-thinkpad-1/` | Карточка оборудования по slug |
+| `/equipment/<slug>/photo/` | Загрузка фотографии существующего оборудования |
 | `/equipment/available/?date=2026-09-15` | Поиск свободных позиций по истории выдач |
 | `/issuances/` | Журнал. Фильтры `status`, `date`, `equipment`, `employee`, `q`. Сортировка `sort` и страницы `page` |
 | `/issuances/<id>/` | Карточка выдачи со связанными данными |
+| `/issuances/new/` | Создание выдачи |
+| `/issuances/<id>/edit/` | Редактирование активной выдачи |
+| `/issuances/<id>/cancel/` | Отмена активной выдачи через POST |
 | `/issuances/statistics/?minimum=2` | Общие итоги по трём статусам, группировки и порог для сотрудников |
 
 `IssuanceQuerySet` содержит `active()`, `cancelled()`, `completed()`,
@@ -124,9 +149,8 @@ pytest -v
 flake8 . --extend-exclude=.venv,venv
 ```
 
-Тесты применяют миграции к временной базе и проверяют перенос, права
-пользователей, административные действия, статусы, поиск на дату,
-сортировку и пагинацию.
+Тесты применяют миграции к временной базе. Они проверяют фильтрацию,
+права админки, оформление и отмену выдачи, ошибки ввода, CSRF и загрузку фото.
 
 ## Структура проекта
 
