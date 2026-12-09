@@ -1,9 +1,11 @@
 """Тесты маршрутов, шаблонов и статики Django-приложения."""
+
 from datetime import date
 from io import StringIO
 from unittest.mock import patch
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -22,6 +24,11 @@ class WebPagesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("import_pr7_data", stdout=StringIO())
+        cls.account = get_user_model().objects.create_user("web-user")
+        Issuance.objects.update(owner=cls.account)
+
+    def setUp(self):
+        self.client.force_login(self.account)
 
     def test_homepage(self):
         response = self.client.get("/")
@@ -69,8 +76,8 @@ class WebPagesTests(TestCase):
         )
 
     def test_issuance_list(self):
-        with self.assertNumQueries(4):
-            response = self.client.get("/issuances/")
+        with self.assertNumQueries(8):
+            response = self.client.get("/issuances/", {"status": ""})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Иванов Иван Иванович")
         self.assertContains(response, "Активно")
@@ -81,7 +88,7 @@ class WebPagesTests(TestCase):
         )
 
     def test_issuance_detail(self):
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(5):
             response = self.client.get("/issuances/1/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Выдача №1")
@@ -185,10 +192,17 @@ class WebPagesTests(TestCase):
 
     def test_issuance_pagination_preserves_filters_and_sort(self):
         issue_date = date(2026, 9, 15)
-        Issuance.objects.bulk_create([
-            Issuance(equipment_id=1, employee_id=1, issue_date=issue_date)
-            for _ in range(10)
-        ])
+        Issuance.objects.bulk_create(
+            [
+                Issuance(
+                    equipment_id=1,
+                    employee_id=1,
+                    issue_date=issue_date,
+                    owner=self.account,
+                )
+                for _ in range(10)
+            ]
+        )
         url = reverse("issuances:list")
         filters = {"active": 1, "equipment": 1, "sort": "oldest"}
         response = self.client.get(url, {**filters, "page": "not-a-number"})
@@ -201,7 +215,7 @@ class WebPagesTests(TestCase):
         self.assertEqual(response.context["page_obj"].number, 2)
         self.assertEqual(len(response.context["issuances"]), 1)
         self.assertGreater(response.context["issuances"][0]["id"], 1)
-        response = self.client.get(url, {"sort": "equipment"})
+        response = self.client.get(url, {"sort": "equipment", "status": ""})
         names = [
             obj["equipment_name"] for obj in response.context["issuances"]
         ]
@@ -234,8 +248,11 @@ class WebPagesTests(TestCase):
     def test_cancelled_issuance_does_not_block_equipment(self):
         issue_date = date(2026, 9, 15)
         Issuance.objects.create(
-            equipment_id=3, employee_id=2, issue_date=issue_date,
+            equipment_id=3,
+            employee_id=2,
+            issue_date=issue_date,
             status=Issuance.Status.CANCELLED,
+            owner=self.account,
         )
         response = self.client.get(
             reverse("equipment:available"), {"date": issue_date.isoformat()}
@@ -245,16 +262,19 @@ class WebPagesTests(TestCase):
         filtered = self.client.get("/issuances/", {"status": "cancelled"})
         self.assertContains(filtered, "Принтер HP LaserJet")
         self.assertNotContains(filtered, "Возвращено")
-        cancelled_count = Issuance.objects.cancelled().for_date(
-            issue_date
-        ).count()
+        cancelled_count = (
+            Issuance.objects.cancelled().for_date(issue_date).count()
+        )
         self.assertEqual(cancelled_count, 1)
 
     def test_statistics_and_threshold(self):
         url = reverse("issuances:statistics")
         Issuance.objects.create(
-            equipment_id=1, employee_id=1, issue_date=date(2026, 8, 1),
+            equipment_id=1,
+            employee_id=1,
+            issue_date=date(2026, 8, 1),
             status=Issuance.Status.CANCELLED,
+            owner=self.account,
         )
         response = self.client.get(url)
         self.assertEqual(
@@ -273,15 +293,9 @@ class WebPagesTests(TestCase):
         self.assertNotContains(response, "Петрова Анна Сергеевна")
 
     def test_static_files_are_discoverable(self):
-        self.assertIsNotNone(
-            finders.find("homepage/css/style.css")
-        )
-        self.assertIsNotNone(
-            finders.find("homepage/js/main.js")
-        )
-        self.assertIsNotNone(
-            finders.find("homepage/img/logo.png")
-        )
+        self.assertIsNotNone(finders.find("homepage/css/style.css"))
+        self.assertIsNotNone(finders.find("homepage/js/main.js"))
+        self.assertIsNotNone(finders.find("homepage/img/logo.png"))
 
     def test_legacy_page_builder_removed(self):
         self.assertFalse(hasattr(homepage_views, "page"))

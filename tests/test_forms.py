@@ -1,4 +1,5 @@
 """Проверки публичных форм выдачи и загрузки фотографии."""
+
 from datetime import date
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -27,17 +28,23 @@ class IssuanceFormTests(TestCase):
         cls.operator = users.create_user("operator", is_staff=True)
         cls.owner = users.create_user("owner")
         cls.other = users.create_user("other")
+        Issuance.objects.update(owner=cls.operator)
 
     def setUp(self):
-        today = patch("issuances.forms.timezone.localdate",
-                      return_value=date(2026, 12, 2))
+        today = patch(
+            "issuances.forms.timezone.localdate",
+            return_value=date(2026, 12, 2),
+        )
         today.start()
         self.addCleanup(today.stop)
         self.client.force_login(self.operator)
         self.create = reverse("issuances:create")
         self.data = {
-            "equipment": 2, "employee": 1, "issue_date": "2026-12-02",
-            "note": "Служебная выдача", "status": "cancelled",
+            "equipment": 2,
+            "employee": 1,
+            "issue_date": "2026-12-02",
+            "note": "Служебная выдача",
+            "status": "cancelled",
         }
 
     def test_create_uses_post_and_server_sets_status(self):
@@ -75,15 +82,21 @@ class IssuanceFormTests(TestCase):
         url = reverse("issuances:edit", args=[1])
         response = self.client.get(url)
         self.assertContains(response, 'value="2026-09-15"')
-        response = self.client.post(url, {
-            **self.data, "equipment": 1, "issue_date": "2026-09-15",
-        })
+        response = self.client.post(
+            url,
+            {
+                **self.data,
+                "equipment": 1,
+                "issue_date": "2026-09-15",
+            },
+        )
         self.assertRedirects(response, reverse("issuances:detail", args=[1]))
         self.assertEqual(Issuance.objects.count(), 2)
         self.assertEqual(Issuance.objects.get(pk=1).note, "Служебная выдача")
-        self.assertEqual(self.client.get(
-            reverse("issuances:edit", args=[999])
-        ).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse("issuances:edit", args=[999])).status_code,
+            404,
+        )
 
     def test_cancel_requires_csrf_and_post_and_frees_the_equipment(self):
         client = Client(enforce_csrf_checks=True)
@@ -94,9 +107,12 @@ class IssuanceFormTests(TestCase):
         self.assertEqual(client.get(cancel).status_code, 405)
         self.assertEqual(client.post(cancel).status_code, 403)
         self.assertEqual(client.post(self.create, self.data).status_code, 403)
-        self.assertEqual(client.post(
-            reverse("issuances:edit", args=[1]), self.data
-        ).status_code, 403)
+        self.assertEqual(
+            client.post(
+                reverse("issuances:edit", args=[1]), self.data
+            ).status_code,
+            403,
+        )
         self.assertTrue(Issuance.objects.active().filter(pk=1).exists())
         available = reverse("equipment:available")
         self.assertNotContains(
@@ -125,7 +141,9 @@ class IssuanceFormTests(TestCase):
 
     def test_only_owner_can_edit_and_cancel_owned_active_issuance(self):
         issuance = Issuance.objects.create(
-            equipment_id=2, employee_id=1, owner=self.owner,
+            equipment_id=2,
+            employee_id=1,
+            owner=self.owner,
             issue_date="2026-12-02",
         )
         edit = reverse("issuances:edit", args=[issuance.pk])
@@ -133,7 +151,7 @@ class IssuanceFormTests(TestCase):
         detail = reverse("issuances:detail", args=[issuance.pk])
 
         self.client.force_login(self.other)
-        self.assertNotContains(self.client.get(detail), "Отменить выдачу")
+        self.assertEqual(self.client.get(detail).status_code, 404)
         self.assertEqual(self.client.get(edit).status_code, 404)
         self.assertEqual(self.client.post(edit, self.data).status_code, 404)
         self.assertEqual(self.client.post(cancel).status_code, 404)

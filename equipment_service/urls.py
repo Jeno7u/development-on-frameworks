@@ -3,18 +3,23 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
+from users.forms import LoginForm
 from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("accounts/login/", LoginView.as_view(), name="login"),
+    path("accounts/login/", LoginView.as_view(
+        authentication_form=LoginForm
+    ), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
+    path("accounts/", include("users.urls")),
     path("", include("homepage.urls")),
     path("equipment/", include("equipment.urls")),
     path("issuances/", include("issuances.urls")),
 ]
 
 handler404 = "homepage.views.page_not_found"
+handler403 = "homepage.views.permission_denied"
 
 if settings.DEBUG:
     urlpatterns += static(

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="detail-card form-card">
+  <h1>{{ title }}</h1>
+  <p>Учётная запись создана. Войдите, чтобы оформить выдачу.</p>
+  <a class="btn btn-primary" href="{% url 'login' %}">Войти</a>
+</article>
+{% endblock %}

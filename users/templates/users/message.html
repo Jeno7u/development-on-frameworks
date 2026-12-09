@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="detail-card form-card">
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  <a href="{% url 'login' %}">Войти в сервис</a>
+</article>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="detail-card">
+  <h1>{{ title }}</h1>
+  <dl class="detail-list mt-4">
+    <div><dt>Логин</dt><dd>{{ request.user.username }}</dd></div>
+    <div><dt>Имя</dt><dd>{{ request.user.name|default:"Не указано" }}</dd></div>
+    <div><dt>Электронная почта</dt><dd>{{ request.user.email|default:"Не указана" }}</dd></div>
+  </dl>
+  <div class="d-flex flex-wrap gap-3 mt-4">
+    <a class="btn btn-primary" href="{% url 'users:profile_edit' %}">Изменить профиль</a>
+    <a class="btn btn-outline-primary" href="{% url 'users:password_change' %}">Изменить пароль</a>
+    <a class="btn btn-outline-secondary" href="{% url 'issuances:list' %}">Мои выдачи</a>
+  </div>
+</article>
+{% endblock %}

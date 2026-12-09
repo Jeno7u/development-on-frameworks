@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Доступ запрещён - Equipment Service{% endblock %}
+{% block content %}
+<section class="empty-state">
+  <p class="empty-state__code">403</p>
+  <h1>Доступ запрещён</h1>
+  <p>Проверьте вход в аккаунт и повторите отправку формы со страницы сервиса.</p>
+  <a href="{% url 'homepage:index' %}">На главную</a>
+</section>
+{% endblock %}

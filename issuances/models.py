@@ -83,6 +83,9 @@ class Issuance(models.Model):
     class Meta:
         verbose_name = "Выдача"
         verbose_name_plural = "Выдачи"
+        permissions = [
+            ("cancel_issuance", "Может отменять любые выдачи"),
+        ]
         indexes = [
             models.Index(
                 fields=["equipment", "issue_date"],

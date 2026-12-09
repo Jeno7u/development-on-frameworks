@@ -11,5 +11,6 @@
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <button class="btn btn-primary" type="submit">Войти</button>
     </form>
+    <a class="d-inline-block mt-3" href="{% url 'users:password_reset' %}">Забыли пароль?</a>
   </article>
 {% endblock %}

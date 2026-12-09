@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "homepage",
     "equipment",
     "issuances",
+    "users",
 ]
 
 MIDDLEWARE = [
@@ -45,6 +46,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "equipment.context_processors.equipment_context",
+                "users.context_processors.navigation_context",
             ],
         },
     },
@@ -97,8 +99,13 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 LOGIN_URL = "login"
+AUTH_USER_MODEL = "users.User"
 LOGIN_REDIRECT_URL = "issuances:list"
 LOGOUT_REDIRECT_URL = "homepage:index"
+EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_FILE_PATH = BASE_DIR / "sent_emails"
+DEFAULT_FROM_EMAIL = "equipment@localhost"
+CSRF_FAILURE_VIEW = "homepage.views.csrf_failure"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

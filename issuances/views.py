@@ -33,13 +33,11 @@ STATUS_TABS = [
 
 
 def can_manage_issuance(user, owner_id):
-    """Владелец управляет своей записью, персонал — прежними записями."""
-    return user.is_authenticated and (
-        user.pk == owner_id or (owner_id is None and user.is_staff)
-    )
+    """Проверить владельца записи."""
+    return user.is_authenticated and user.pk == owner_id
 
 
-class IssuanceListView(DataMixin, ListView):
+class IssuanceListView(LoginRequiredMixin, DataMixin, ListView):
     model = Issuance
     template_name = "issuances/issuance_list.html"
     context_object_name = "issuances"
@@ -51,6 +49,7 @@ class IssuanceListView(DataMixin, ListView):
     def get_queryset(self):
         params = self.request.GET.copy()
         params.setdefault("sort", "newest")
+        params.setdefault("status", Issuance.Status.ACTIVE)
         if params.get("active") == "1":
             params.setdefault("status", Issuance.Status.ACTIVE)
         self.filter_form = IssuanceFilterForm(params)
@@ -58,7 +57,7 @@ class IssuanceListView(DataMixin, ListView):
             return Issuance.objects.none()
 
         filters = self.filter_form.cleaned_data
-        rows = Issuance.objects.all()
+        rows = Issuance.objects.filter(owner=self.request.user)
         if filters["status"] == Issuance.Status.ACTIVE:
             rows = rows.active()
         elif filters["status"]:
@@ -110,12 +109,15 @@ class IssuanceListView(DataMixin, ListView):
         return context
 
 
-class IssuanceDetailView(DetailPageView):
+class IssuanceDetailView(LoginRequiredMixin, DetailPageView):
     model = Issuance
     queryset = Issuance.objects.select_related("equipment", "employee")
     template_name = "issuances/issuance_detail.html"
     context_object_name = "issuance"
     pk_url_kwarg = "issuance_id"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(owner=self.request.user)
 
     def get_title(self):
         if self.object is None:
@@ -183,8 +185,8 @@ class IssuanceUpdateView(IssuanceFormMixin, UpdateView):
         return f"Изменить выдачу №{self.object.pk}"
 
 
-@require_POST
 @login_required
+@require_POST
 @transaction.atomic
 def issuance_cancel(request, issuance_id):
     """Отменить активную выдачу с сохранением записи в журнале."""

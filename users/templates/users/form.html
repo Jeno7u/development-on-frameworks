@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="detail-card form-card">
+  <h1 class="mb-4">{{ title }}</h1>
+  {% if validlink == False %}
+    <p>Ссылка недействительна или уже использована.</p>
+    <a href="{% url 'users:password_reset' %}">Запросить новую ссылку</a>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-primary" type="submit">Продолжить</button>
+    </form>
+  {% endif %}
+</article>
+{% endblock %}

@@ -59,11 +59,14 @@ class IssuanceAdmin(admin.ModelAdmin):
     actions = ("cancel_issuances", "restore_issuances")
 
     @admin.action(
-        permissions=["change"], description="Отменить активные выдачи"
+        permissions=["cancel"], description="Отменить активные выдачи"
     )
     def cancel_issuances(self, request, queryset):
         count = queryset.active().update(status=Issuance.Status.CANCELLED)
         self.message_user(request, f"Отменено: {count}.", messages.SUCCESS)
+
+    def has_cancel_permission(self, request):
+        return request.user.has_perm("issuances.cancel_issuance")
 
     @admin.action(permissions=["change"], description="Вернуть в активные")
     def restore_issuances(self, request, queryset):
