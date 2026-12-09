@@ -1,12 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}Выдачи - Equipment Service{% endblock %}
-
 {% block content %}
   <header class="page-heading">
     <div>
       <p class="section-kicker">Журнал операций</p>
-      <h1>{% if selected_status == "active" %}Активные выдачи{% else %}Выдачи оборудования{% endif %}</h1>
+      <h1>{% if selected_status == "active" %}Активные выдачи{% else %}{{ title }}{% endif %}</h1>
     </div>
     {% if page_obj != None %}
       <p class="page-heading__count">

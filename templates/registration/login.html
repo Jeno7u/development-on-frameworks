@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Вход - Equipment Service{% endblock %}
+
+{% block content %}
+  <article class="detail-card form-card">
+    <h1 class="mb-4">Вход в сервис</h1>
+    <form class="login-form" method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="btn btn-primary" type="submit">Войти</button>
+    </form>
+  </article>
+{% endblock %}

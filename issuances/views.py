@@ -1,17 +1,20 @@
-"""Журнал выдач, карточки и статистика через Django ORM."""
+"""Журнал выдач, карточки и формы."""
 import re
-from contextlib import nullcontext
 
 from django.contrib import messages
-from django.core.paginator import Paginator
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import Count, F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.timezone import localdate
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, ListView, UpdateView
 
 from equipment.models import Equipment
+from equipment_service.views import DataMixin, DetailPageView
 
 from .forms import (
     ISSUANCE_SORTS,
@@ -21,7 +24,6 @@ from .forms import (
 )
 from .models import Employee, Issuance
 
-ISSUANCES_PER_PAGE = 10
 STATUS_TABS = [
     ("", "Все выдачи"),
     (Issuance.Status.ACTIVE, "Активные выдачи"),
@@ -30,18 +32,32 @@ STATUS_TABS = [
 ]
 
 
-def issuance_list(request):
-    """Показать отсортированную страницу выдач по заданным фильтрам."""
-    params = request.GET.copy()
-    params.setdefault("sort", "newest")
-    legacy_active = params.get("active") == "1"
-    if legacy_active:
-        params.setdefault("status", Issuance.Status.ACTIVE)
-    form = IssuanceFilterForm(params)
-    issuances = []
-    page = None
-    if form.is_valid():
-        filters = form.cleaned_data
+def can_manage_issuance(user, owner_id):
+    """Владелец управляет своей записью, персонал — прежними записями."""
+    return user.is_authenticated and (
+        user.pk == owner_id or (owner_id is None and user.is_staff)
+    )
+
+
+class IssuanceListView(DataMixin, ListView):
+    model = Issuance
+    template_name = "issuances/issuance_list.html"
+    context_object_name = "issuances"
+    title_page = "Выдачи оборудования"
+    ordering = ISSUANCE_SORTS["newest"]
+    allow_empty = True
+    extra_context = {"status_tabs": STATUS_TABS}
+
+    def get_queryset(self):
+        params = self.request.GET.copy()
+        params.setdefault("sort", "newest")
+        if params.get("active") == "1":
+            params.setdefault("status", Issuance.Status.ACTIVE)
+        self.filter_form = IssuanceFilterForm(params)
+        if not self.filter_form.is_valid():
+            return Issuance.objects.none()
+
+        filters = self.filter_form.cleaned_data
         rows = Issuance.objects.all()
         if filters["status"] == Issuance.Status.ACTIVE:
             rows = rows.active()
@@ -60,78 +76,121 @@ def issuance_list(request):
                 | Q(employee__name__iregex=pattern)
                 | Q(employee__email__iregex=pattern)
             )
-        rows = rows.annotate(
+        return rows.annotate(
             equipment_name=F("equipment__name"),
             employee_name=F("employee__name"),
         ).values(
-            "id", "issue_date", "status", "equipment_name", "employee_name"
-        ).order_by(*ISSUANCE_SORTS[filters["sort"]])
-        page = Paginator(rows, ISSUANCES_PER_PAGE).get_page(
-            request.GET.get("page")
-        )
-        issuances = list(page.object_list)
-        for row in issuances:
+            "id", "issue_date", "status", "equipment_name", "employee_name",
+            "owner_id",
+        ).order_by(*self.get_ordering())
+
+    def get_ordering(self):
+        sort = self.filter_form.cleaned_data["sort"]
+        return self.ordering if sort == "newest" else ISSUANCE_SORTS[sort]
+
+    def get_paginate_by(self, queryset):
+        if self.filter_form.is_valid():
+            return super().get_paginate_by(queryset)
+        return None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        rows = list(context["issuances"])
+        for row in rows:
             row["status_label"] = Issuance.Status(row["status"]).label
-    return render(
-        request,
-        "issuances/issuance_list.html",
-        {
-            "issuances": issuances,
-            "page_obj": page,
-            "selected_status": form.cleaned_data.get("status", ""),
-            "status_tabs": STATUS_TABS,
-            "form": form,
-        },
-    )
-
-
-def issuance_detail(request, issuance_id):
-    """Показать карточку выдачи или ответ 404."""
-    try:
-        issuance = Issuance.objects.select_related(
-            "equipment", "employee"
-        ).get(pk=issuance_id)
-    except Issuance.DoesNotExist:
-        issuance = None
-    return render(
-        request,
-        "issuances/issuance_detail.html",
-        {"issuance": issuance},
-        status=404 if issuance is None else 200,
-    )
-
-
-@require_http_methods(["GET", "POST"])
-def issuance_form(request, issuance_id=None):
-    """Создать или изменить активную выдачу через одну форму."""
-    is_post = request.method == "POST"
-    # На SQLite транзакция начинается с резерва записи до проверки занятости.
-    with transaction.atomic() if is_post else nullcontext():
-        issuance = None
-        if issuance_id is not None:
-            issuance = get_object_or_404(
-                Issuance.objects.active(), pk=issuance_id
+            row["can_manage"] = (
+                row["status"] == Issuance.Status.ACTIVE
+                and can_manage_issuance(self.request.user, row["owner_id"])
             )
-        form = IssuanceForm(
-            request.POST if is_post else None,
-            instance=issuance,
-            initial={"issue_date": localdate()} if issuance is None else None,
+        context.update(
+            issuances=rows,
+            selected_status=self.filter_form.cleaned_data.get("status", ""),
+            form=self.filter_form,
         )
-        if is_post and form.is_valid():
-            saved = form.save()
-            message = "Изменения сохранены." if issuance else "Выдача создана."
-            messages.success(request, message)
-            return redirect("issuances:detail", issuance_id=saved.pk)
-    return render(
-        request, "issuances/issuance_form.html",
-        {"form": form, "issuance": issuance},
-    )
+        return context
+
+
+class IssuanceDetailView(DetailPageView):
+    model = Issuance
+    queryset = Issuance.objects.select_related("equipment", "employee")
+    template_name = "issuances/issuance_detail.html"
+    context_object_name = "issuance"
+    pk_url_kwarg = "issuance_id"
+
+    def get_title(self):
+        if self.object is None:
+            return "Выдача не найдена"
+        return f"Выдача №{self.object.pk}"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["can_manage"] = (
+            self.object is not None
+            and self.object.status == Issuance.Status.ACTIVE
+            and can_manage_issuance(self.request.user, self.object.owner_id)
+        )
+        return context
+
+
+class IssuanceFormMixin(DataMixin, LoginRequiredMixin):
+    model = Issuance
+    form_class = IssuanceForm
+    template_name = "issuances/issuance_form.html"
+    context_object_name = "issuance"
+    http_method_names = ["get", "post", "head", "options"]
+    success_message = ""
+
+    def post(self, request, *args, **kwargs):
+        # SQLite резервирует запись до получения объекта и проверки формы.
+        with transaction.atomic():
+            return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, self.success_message)
+        return response
+
+    def get_success_url(self):
+        return reverse("issuances:detail", args=[self.object.pk])
+
+
+class IssuanceCreateView(IssuanceFormMixin, CreateView):
+    title_page = "Новая выдача"
+    success_message = "Выдача создана."
+
+    def get_initial(self):
+        initial = super().get_initial()
+        initial["issue_date"] = localdate()
+        return initial
+
+    def form_valid(self, form):
+        form.instance.owner = self.request.user
+        return super().form_valid(form)
+
+
+class IssuanceUpdateView(IssuanceFormMixin, UpdateView):
+    queryset = Issuance.objects.active()
+    pk_url_kwarg = "issuance_id"
+    success_message = "Изменения сохранены."
+
+    def get_object(self, queryset=None):
+        issuance = super().get_object(queryset)
+        if not can_manage_issuance(self.request.user, issuance.owner_id):
+            raise Http404
+        return issuance
+
+    def get_title(self):
+        return f"Изменить выдачу №{self.object.pk}"
 
 
 @require_POST
+@login_required
+@transaction.atomic
 def issuance_cancel(request, issuance_id):
     """Отменить активную выдачу с сохранением записи в журнале."""
     issuance = get_object_or_404(Issuance.objects.active(), pk=issuance_id)
+    if not can_manage_issuance(request.user, issuance.owner_id):
+        raise Http404
     if not issuance.cancel():
         raise Http404
     messages.success(request, "Выдача отменена.")

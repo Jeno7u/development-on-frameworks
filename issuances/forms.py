@@ -100,6 +100,7 @@ class IssuanceForm(forms.ModelForm):
                 attrs={"class": "form-control", "rows": 3}
             ),
         }
+        labels = {"employee": "Получатель (сотрудник)"}
         help_texts = {
             "equipment": "Оборудование можно оформить после возврата "
                          "или отмены предыдущей выдачи.",

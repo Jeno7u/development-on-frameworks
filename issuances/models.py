@@ -1,4 +1,5 @@
 """Сотрудники и журнал выдачи оборудования."""
+from django.conf import settings
 from django.db import models
 
 
@@ -57,6 +58,14 @@ class Issuance(models.Model):
     employee = models.ForeignKey(
         Employee, verbose_name="Сотрудник",
         on_delete=models.PROTECT, related_name="issuances",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="Владелец",
+        related_name="owned_issuances",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
     )
     issue_date = models.DateField("Дата выдачи")
     status = models.CharField(

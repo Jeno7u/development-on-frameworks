@@ -1,20 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}
-  {% if item %}
-    {{ item.name|default:"Без названия" }} - Equipment Service
-  {% else %}
-    Оборудование не найдено - Equipment Service
-  {% endif %}
-{% endblock %}
-
 {% block content %}
   {% if item %}
     <article class="detail-card">
       <header class="detail-card__header">
         <div>
           <p class="section-kicker">Карточка оборудования</p>
-          <h1>{{ item.name|default:"Без названия" }}</h1>
+          <h1>{{ title }}</h1>
         </div>
         {% include "equipment/includes/equipment_status.html" %}
       </header>

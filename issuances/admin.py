@@ -43,7 +43,8 @@ class EmployeeAdmin(admin.ModelAdmin):
 @admin.register(Issuance)
 class IssuanceAdmin(admin.ModelAdmin):
     list_display = (
-        "id", "equipment", "employee", "issue_date", "status", "return_date"
+        "id", "equipment", "employee", "owner", "issue_date", "status",
+        "return_date",
     )
     list_display_links = ("id", "equipment")
     list_filter = ("status", "issue_date")
@@ -51,7 +52,8 @@ class IssuanceAdmin(admin.ModelAdmin):
                      "employee__name", "employee__email")
     ordering = ("-issue_date", "-pk")
     list_per_page = 20
-    list_select_related = ("equipment", "employee")
+    list_select_related = ("equipment", "employee", "owner")
+    readonly_fields = ("owner",)
     date_hierarchy = "issue_date"
     autocomplete_fields = ("equipment", "employee")
     actions = ("cancel_issuances", "restore_issuances")

@@ -11,8 +11,8 @@ urlpatterns = [
     path("<slug:slug>/photo/", views.equipment_photo, name="photo"),
     path(
         "<int:equipment_id>/",
-        views.equipment_detail,
+        views.EquipmentDetailView.as_view(),
         name="detail",
     ),
-    path("<slug:slug>/", views.equipment_detail, name="by-slug"),
+    path("<slug:slug>/", views.EquipmentDetailView.as_view(), name="by-slug"),
 ]

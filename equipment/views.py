@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.timezone import localdate
 from django.views.decorators.http import require_http_methods
 
+from equipment_service.views import DetailPageView
 from issuances.models import Issuance
 
 from .forms import (
@@ -40,19 +41,23 @@ def equipment_list(request):
     )
 
 
-def equipment_detail(request, equipment_id=None, slug=None):
-    """Показать карточку оборудования или ответ 404."""
-    lookup = {"pk": equipment_id} if slug is None else {"slug": slug}
-    try:
-        item = Equipment.objects.get(**lookup)
-    except Equipment.DoesNotExist:
-        item = None
-    return render(
-        request,
-        "equipment/equipment_detail.html",
-        {"item": item, "is_available": bool(item and item.is_available)},
-        status=404 if item is None else 200,
-    )
+class EquipmentDetailView(DetailPageView):
+    model = Equipment
+    template_name = "equipment/equipment_detail.html"
+    context_object_name = "item"
+    pk_url_kwarg = "equipment_id"
+
+    def get_title(self):
+        if self.object is None:
+            return "Оборудование не найдено"
+        return self.object.name or "Без названия"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_available"] = bool(
+            self.object and self.object.is_available
+        )
+        return context
 
 
 @require_http_methods(["GET", "POST"])
