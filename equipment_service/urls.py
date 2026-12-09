@@ -9,7 +9,8 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/login/", LoginView.as_view(
-        authentication_form=LoginForm
+        authentication_form=LoginForm,
+        extra_context={"site_name": "Сервис учета оборудования"},
     ), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/", include("users.urls")),
